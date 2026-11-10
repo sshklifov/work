@@ -2961,7 +2961,10 @@ function! s:WorktreeMergeRequest()
   endif
   let branch = entry["branch"]
   let target_branch = entry["target_branch"]
-
+  " Git refuses it too, but only after the fetch and with a vaguer message
+  if git#GetBranch(repo) ==# branch
+    return init#Warn("%s is checked out in %s, switch away from it first", branch, repo)
+  endif
 
   let git_dir = FugitiveExtractGitDir(repo)
   call git#CloseWorktree(repo)
