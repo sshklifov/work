@@ -3632,19 +3632,24 @@ let s:max_master_commits = 10
 
 " What a nightly fetch is after: the jenkins project, a pattern for the artifact
 " of the running device and what installs the file. The sdk name carries the
-" version, so both are matched as patterns. Only the obsidian rockx boards for
-" now. The image job builds on every push, the sdk one only nightly.
+" version, so both are matched as patterns. Only the obsidian rockx boards and
+" rock-mini, jenkins builds nothing for bd-pre-evt-devkit. The image job builds
+" on every push, the sdk one only nightly.
 function! s:GetNightlyTarget(sdk)
-  if stridx(g:DEVICE, "rockx") < 0
+  if stridx(g:DEVICE, "rockx") >= 0
+    let family = "rockx"
+  elseif stridx(g:DEVICE, "rock-mini") >= 0
+    let family = "bd"
+  else
     return #{}
   endif
   if a:sdk
-    return #{project: "aidistro_sdk_rockx", label: "sdk",
+    return #{project: "aidistro_sdk_" .. family, label: "sdk",
           \ pattern: printf('.*%s.*toolchain.*\.sh$', g:DEVICE),
           \ install: expand("<SID>") .. "InstallSdk",
           \ executable: v:true}
   endif
-  return #{project: "aidistro_obsidian", label: "image",
+  return #{project: family == "bd" ? "aidistro_bd" : "aidistro_obsidian", label: "image",
         \ pattern: printf('^rock-image-%s\.mender$', g:DEVICE),
         \ install: expand("<SID>") .. "InstallImage"}
 endfunction
