@@ -110,7 +110,18 @@ function! work#GetMakeCommand(...)
   return command
 endfunction
 
-command! -nargs=0 -bang Make call qutil#Make(work#GetMakeCommand(), #{preview: <bang>0})
+command! -nargs=? -bang -complete=customlist,s:MakeCompl Make
+      \ call qutil#Make(work#GetMakeCommand(FugitiveWorkTree(), <q-args>), #{preview: <bang>0})
+
+" Targets of the configured build tree, without object files, install/* and other noise.
+function! s:MakeCompl(ArgLead, CmdLine, CursorPos)
+  " Makefiles print '... target', Ninja prints 'target: phony'. Anything else (e.g. configure
+  " output when the tree isn't configured yet) is dropped.
+  let targets = systemlist(work#GetMakeCommand(FugitiveWorkTree(), 'help'))
+        \ ->map({_, l -> matchstr(l, '^\.\.\. \zs[^ ]\+\|^[^ :]\+\ze: phony')})
+        \ ->filter({_, t -> !empty(t) && t !~ '[/.]' && t !~ '_cache$\|^depend$\|^list_install_components$\|^help$'})
+  return targets->filter({_, t -> stridx(t, a:ArgLead) == 0})
+endfunction
 
 function! s:ChangeBuildType(new_type)
   " Avoids a lot of user errors
