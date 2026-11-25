@@ -79,7 +79,7 @@ def complete_responses(buf):
         n += 1
 
 
-def rtsp_exchange(ip, port, payload, expected=1, timeout=3.0):
+def rtsp_exchange(ip, port, payload, expected=1, timeout=10.0):
     """Send payload over a fresh connection and return the text response.
 
     Returns as soon as `expected` complete responses have arrived; the timeout
