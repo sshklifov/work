@@ -1356,18 +1356,13 @@ function s:BitbakeCommand(...)
   call git#UpdateSubmodule(g:AIDISTRO)
   let opts = get(a:000, 0, #{})
   let recipe = get(opts, "prod", v:false) ? "rock-prod-image" : "rock-image"
-  let img_cmd = "bitbake " .. recipe
-  let sdk_cmd = img_cmd .. " -c populate_sdk"
-
-  let multi = has_key(opts, "multi") && opts["multi"]
-  let sdk_only = has_key(opts, "sdk") && opts["sdk"]
-  if multi
-    return printf("%s && %s", img_cmd, sdk_cmd)
-  elseif sdk_only
-    return sdk_cmd
-  else
-    return img_cmd
-  endif
+  " Only the .mender and the sdk installer get used; skip wic/tar and xz -9.
+  let conf = g:DOCKER_CACHE .. "/conf/refresh.conf"
+  call writefile(['IMAGE_FSTYPES:remove = "wic.zst wic.bmap tar.zst"',
+        \ 'SDK_ARCHIVE_TYPE = "tar.zst"',
+        \ 'BB_NUMBER_THREADS = "16"', 'PARALLEL_MAKE = "-j 16"'], conf)
+  let img_cmd = printf("bitbake -R %s %s", conf, recipe)
+  return get(opts, "sdk", v:false) ? img_cmd .. " -c populate_sdk" : img_cmd
 endfunction
 
 function! s:BuildSdk(...)
@@ -1500,17 +1495,18 @@ function! s:RefreshSdk()
 endfunction
 
 function! s:Refresh(...)
-  let prod = get(a:000, 0, v:false)
-  call s:RunDocker(s:BitbakeCommand(#{multi: v:true, prod: prod}), function("s:InstallBoth"))
+  let opts = #{prod: get(a:000, 0, v:false)}
+  call s:RunDocker(s:BitbakeCommand(opts), function("s:OnRefresh", [opts]))
 endfunction
 
 function! s:RefreshProd()
   call s:Refresh(v:true)
 endfunction
 
-function! s:InstallBoth()
+" Flash as soon as the image is done; the sdk builds meanwhile.
+function! s:OnRefresh(opts)
   call s:InstallImage()
-  call s:InstallSdk()
+  call s:RunDocker(s:BitbakeCommand(extend(#{sdk: v:true}, a:opts)), function("s:InstallSdk"))
 endfunction
 
 function! s:FakeSdk()
