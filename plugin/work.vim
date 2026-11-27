@@ -80,11 +80,18 @@ function! work#GetMakeCommand(...)
       let cmake .= " -DDEVICE=obsidian -DPLATFORM=obsidian"
     elseif stridx(g:DEVICE, "bd-pre-evt-devkit") >= 0 || stridx(g:DEVICE, "rock-mini-p10") >= 0
       let cmake .= " -DDEVICE=bd -DPLATFORM=bd"
+      " The devkit has no speaker and its SDK has no libalcatraz_audio.
+      if stridx(g:DEVICE, "bd-pre-evt-devkit") >= 0
+        let cmake .= " -DENABLE_AUDIO=OFF"
+      endif
     endif
   endif
 
   if repo == 'device-health'
     let cmake .= " -DBUILD_TESTS=ON"
+  endif
+  if repo == 'alcatraz-telemetry'
+    let cmake .= " -DTELEMETRY_BACKEND=opentelemetry -DBUILD_TESTS=ON"
   endif
 
   " Build specific flags
@@ -1729,6 +1736,8 @@ function s:GetTargets()
   call add(targets, [expand("~/badge-and-face"), "obsidian-master", "badge-and-face_git.bb"])
   call add(targets, [expand("~/mcu_manager"), "alpha", "mcu_git.bb"])
   call add(targets, [expand("~/control-system"), "master", "control-system_git.bb"])
+  call add(targets, [expand("~/alcatraz_audio"), "main", "alcatraz-audio_git.bb"])
+  call add(targets, [expand("~/alcatraz-telemetry"), "main", "alcatraz-telemetry_git.bb"])
   return targets
 endfunction
 
