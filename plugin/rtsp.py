@@ -213,6 +213,9 @@ def collect(ip, port, streams, get_creds):
             found.append(("H264", name, creds))
         elif "JPEG" in codec:
             found.append(("MJPEG", name, creds))
+        elif "X-GST" in codec:
+            # bd-video's MJPEG goes out through rtpgstpay to keep its COM metadata tag.
+            found.append(("MJPEG-GST", name, creds))
     return found, raw
 
 
@@ -222,6 +225,8 @@ def gst_command(type_, ip, port, name, creds):
     sink = "videoconvert ! fpsdisplaysink sync=false video-sink=autovideosink"
     if type_ == "H264":
         pipe = "protocols=tcp latency=100 ! rtph264depay ! h264parse ! avdec_h264 ! " + sink
+    elif type_ == "MJPEG-GST":
+        pipe = "protocols=tcp latency=100 ! rtpgstdepay ! jpegdec ! " + sink
     else:
         pipe = "protocols=tcp latency=100 ! rtpjpegdepay ! jpegdec ! " + sink
     auth = ""
