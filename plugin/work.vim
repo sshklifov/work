@@ -1789,9 +1789,16 @@ function! s:AddRepo(repo)
 
   call s:OpenBitbake(a:repo)
 
+  " A failed search stays put, so recipes without the BD override keep the global line
+  if index(["bd-pre-evt-devkit", "rock-mini-p10"], g:DEVICE) >= 0
+    call search('^DEFAULT_SRCREV:mx95-dart-common\s*=', 'w')
+  endif
   call setline('.', substitute(getline('.'), '"[^"]*"', '"' .. new_src_rev .. '"', ''))
   if search('^SRCBRANCH\s*[?:]\?=', 'w') == 0
     throw "Failed to find SRCBRANCH"
+  endif
+  if index(["bd-pre-evt-devkit", "rock-mini-p10"], g:DEVICE) >= 0
+    call search('^DEFAULT_BRANCH:mx95-dart-common\s*=', 'w')
   endif
   call setline('.', substitute(getline('.'), '"[^"]*"', '"' .. new_src_branch .. '"', ''))
   write
