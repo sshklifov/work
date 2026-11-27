@@ -134,6 +134,7 @@ function! s:ChangeBuildType(new_type)
   " Avoids a lot of user errors
   call system(["ssh", g:HOST, printf("rm -r /%s/%s", g:RSYNC_DIR, g:BUILD_TYPE)])
   let g:BUILD_TYPE = a:new_type
+  call s:FlushShada()
 endfunction
 
 command! -nargs=0 Debug call s:ChangeBuildType("Debug")
