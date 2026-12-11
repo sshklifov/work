@@ -129,28 +129,28 @@ function! s:ResolveEnvFile()
   let resolved = ""
   if stridx(fname, "include/RealSenseID") >= 0
     let idx = stridx(fname, "include/RealSenseID")
-    let resolved = "/home/stef/RealSenseID/" . fname[idx:]
+    let resolved = expand("~/RealSenseID/") . fname[idx:]
   elseif stridx(fname, "include/alcatraz") >= 0
     let idx = stridx(fname, "include/alcatraz")
-    let resolved = "/home/stef/libalcatraz/" . fname[idx:]
+    let resolved = expand("~/libalcatraz/") . fname[idx:]
   elseif stridx(fname, "include/rockchip") >= 0
     let basename = fnamemodify(fname, ":t")
-    let resolved = "/home/stef/mpp/inc/" . basename
+    let resolved = expand("~/mpp/inc/") . basename
   elseif stridx(fname, "include/liveMedia") >= 0
     let part = matchlist(fname, 'include/liveMedia/\(.*\)')[1]
-    let resolved = "/home/stef/live/liveMedia/include/" . part
+    let resolved = expand("~/live/liveMedia/include/") . part
   elseif stridx(fname, "include/UsageEnvironment") >= 0
     let part = matchlist(fname, 'include/UsageEnvironment/\(.*\)')[1]
-    let resolved = "/home/stef/live/UsageEnvironment/include/" . part
+    let resolved = expand("~/live/UsageEnvironment/include/") . part
   elseif stridx(fname, "include/BasicUsageEnvironment") >= 0
     let part = matchlist(fname, 'include/BasicUsageEnvironment/\(.*\)')[1]
-    let resolved = "/home/stef/live/BasicUsageEnvironment/include/" . part
+    let resolved = expand("~/live/BasicUsageEnvironment/include/") . part
   elseif stridx(fname, "include/groupsock") >= 0
     let part = matchlist(fname, 'include/groupsock/\(.*\)')[1]
-    let resolved = "/home/stef/live/groupsock/include/" . part
+    let resolved = expand("~/live/groupsock/include/") . part
   elseif stridx(fname, "hiredis") >= 0
     let basename = fnamemodify(fname, ":t")
-    let resolved = "/home/stef/hiredis/" .. basename
+    let resolved = expand("~/hiredis/") .. basename
   endif
 
   if filereadable(resolved)
@@ -824,7 +824,9 @@ function! s:FlushShada()
 endfunction
 
 function! s:MonitorControlFile()
-  call init#Jobstart("inotifywait -mq -e create,delete ~/.ssh", #{on_stdout: expand("<SID>") .. 'OnControlFileEvent'})
+  " Watch wherever ControlPath points; it is not under ~/.ssh in the devnvim container.
+  let dir = fnamemodify(g:HOST_CONTROL, ':h')
+  call init#Jobstart(["inotifywait", "-mq", "-e", "create,delete", dir], #{on_stdout: expand("<SID>") .. 'OnControlFileEvent'})
   call s:OnControlFileEvent()
 endfunction
 
@@ -951,7 +953,7 @@ function! s:OnSdkOutput(output)
     let g:DEVICE = "bd-pre-evt-devkit"
     let g:SDK_DIR = "/opt/aisys/bd-pre-evt-devkit"
     let g:DOCKER_COMPOSE = "docker-compose.bd.yaml"
-    let g:DOCKER_CACHE = printf("/home/%s/aicache-bd", $USER)
+    let g:DOCKER_CACHE = expand("~/aicache-bd")
     let g:AIDISTRO = expand("~/aidistro-bd")
   elseif stridx(a:output[0], "rock-mini-p10") >=0 
     let g:DEVICE = "rock-mini-p10"
@@ -1088,7 +1090,7 @@ function! HostCompl(ArgLead, CmdLine, CursorPos)
   if a:CursorPos < len(a:CmdLine)
     return []
   endif
-  let lines = readfile("/home/" .. $USER .. "/.ssh/config")
+  let lines = readfile(expand("~/.ssh/config"))
   let matches = matchstrlist(lines, 'Host \(\i\+\)$', #{submatches: v:true})
   let hosts = map(matches, "v:val.submatches[0]")
   return filter(hosts, "stridx(v:val, a:ArgLead) >= 0")
@@ -1283,10 +1285,14 @@ function! s:DropClients()
   endif
 endfunction
 
+" Colima's socket is owned by the user, and the devnvim container gets it via
+" group; only dockerd on a Linux host needs root.
+let s:docker_sudo = has('mac') || filereadable('/.dockerenv') ? [] : ["sudo"]
+
 function! s:UpdateDocker()
   call init#SmartSplit()
   lcd ~/aidocker
-  let cmd = printf("sudo docker-compose -f %s build ubuntu22", g:DOCKER_COMPOSE)
+  let cmd = join(s:docker_sudo + ["docker-compose", "-f", g:DOCKER_COMPOSE, "build", "ubuntu22"])
   call init#Termopen(cmd, #{lock_mode: v:true})
   startinsert
 endfunction
@@ -1299,7 +1305,7 @@ function! s:RunDocker(...)
   let cmd = join(args)
   call init#SmartSplit()
   lcd ~/aidocker
-  let cmds = ["sudo", "docker-compose", "-f", g:DOCKER_COMPOSE, "run", "--rm", "ubuntu22"]
+  let cmds = s:docker_sudo + ["docker-compose", "-f", g:DOCKER_COMPOSE, "run", "--rm", "ubuntu22"]
 
   " Prefer the machine's "-dev" variant when aidistro carries one: same image,
   " but with a writable /usr, so an rsync into /usr/bin works.
@@ -1705,15 +1711,15 @@ endfunction
 function s:GetTargets()
   " Note: Ordered by priority
   let targets = [
-          \ ["/home/stef/libalcatraz", "master", "libalcatraz_git.bb"],
-          \ ["/home/stef/alcatraz-ml-library", "main", "alcatraz-ml_git.bb"],
-          \ ["/home/stef/device-health", "main", "device-health_git.bb"]]
-  call add(targets, ["/home/stef/rock-video", "master", "rock-video_git.bb"])
-  call add(targets, ["/home/stef/obsidian-video", "main", "obsidian-video_git.bb"])
-  call add(targets, ["/home/stef/bd-video", "main", "bd-video_git.bb"])
-  call add(targets, ["/home/stef/badge-and-face", "obsidian-master", "badge-and-face_git.bb"])
-  call add(targets, ["/home/stef/mcu_manager", "alpha", "mcu_git.bb"])
-  call add(targets, ["/home/stef/control-system", "master", "control-system_git.bb"])
+          \ [expand("~/libalcatraz"), "master", "libalcatraz_git.bb"],
+          \ [expand("~/alcatraz-ml-library"), "main", "alcatraz-ml_git.bb"],
+          \ [expand("~/device-health"), "main", "device-health_git.bb"]]
+  call add(targets, [expand("~/rock-video"), "master", "rock-video_git.bb"])
+  call add(targets, [expand("~/obsidian-video"), "main", "obsidian-video_git.bb"])
+  call add(targets, [expand("~/bd-video"), "main", "bd-video_git.bb"])
+  call add(targets, [expand("~/badge-and-face"), "obsidian-master", "badge-and-face_git.bb"])
+  call add(targets, [expand("~/mcu_manager"), "alpha", "mcu_git.bb"])
+  call add(targets, [expand("~/control-system"), "master", "control-system_git.bb"])
   return targets
 endfunction
 
@@ -2917,6 +2923,10 @@ function! s:MergeRequestRepo(entry)
     call init#Warn("Unknown repo %s, add it to s:GetTargets()!", a:entry["repo"])
     return ''
   endif
+  if empty(FugitiveExtractGitDir(a:entry["repo_full"]))
+    call init#Warn("Not a git repo: %s", a:entry["repo_full"])
+    return ''
+  endif
   return a:entry["repo_full"]
 endfunction
 
@@ -3725,8 +3735,9 @@ endfunction
 function! s:OnFetchProgress(_0, data, _1)
   for chunk in a:data
     let percent = matchstr(chunk, '\s\zs[0-9]\+\ze\.\?[0-9]*%[^%]*$')
-    if !empty(percent) && percent .. "%" != g:statusline_dict['jenkins']
-      let g:statusline_dict['jenkins'] = percent .. "%"
+    let text = printf("Installing %s%%", percent)
+    if !empty(percent) && text != g:statusline_dict['jenkins']
+      let g:statusline_dict['jenkins'] = text
     endif
   endfor
 endfunction
@@ -3779,7 +3790,7 @@ function! s:DownloadArtifact(target, build, artifact, behind)
   " an error page or a half transfer from passing as a finished image.
   let cmd = ["curl", "--fail", "--location", "--progress-bar",
         \ "--user", credentials, "--output", path .. ".part", url]
-  let g:statusline_dict['jenkins'] = "0%"
+  let g:statusline_dict['jenkins'] = "Installing 0%"
   call init#Jobstart(cmd, #{on_stderr: function("s:OnFetchProgress"),
         \ on_exit: function("s:OnFetchExit", [a:target, path])})
 endfunction
