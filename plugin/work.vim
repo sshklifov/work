@@ -550,7 +550,7 @@ function! s:OnRsyncStdout(_0, data, _1)
     if len(text) > 0
       let m = matchlist(text, '[0-9]\+%')
       if len(m) > 0 && !empty(m[0])
-        let g:statusline_dict['sync'] = m[0]
+        let g:statusline_dict['sync'] = 'Syncing ' .. m[0]
       endif
     endif
   endfor
